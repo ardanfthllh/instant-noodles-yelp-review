@@ -23,8 +23,8 @@ function validate(line: string): void {
   if (/[\r\n]/.test(line)) {
     throw new Error("review must be a single line");
   }
-  if (!/^\d\/5:/.test(line)) {
-    throw new Error("review should open with its star rating");
+  if (!/^[1-5]\/5:/.test(line)) {
+    throw new Error("review should open with a 1-5 star rating");
   }
 }
 
