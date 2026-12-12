@@ -1,41 +1,60 @@
-// Your Instant Noodles' One-Line Yelp Review of Your Life Choices
-// ($2, make.fun) - one Yelp-style line, at most 199 characters, in
-// the voice of a single pack of instant noodles rating the person
-// who keeps boiling it at 2 a.m.
+// The noodles finally get to leave the review. One Yelp-style
+// line, told by the packet itself, about the human who keeps
+// boiling it instead of cooking a real dinner.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const REVIEW =
-  "2/5: Third packet this week, eaten from the mug he swore he'd wash, " +
-  "whispering 'tomorrow I'll cook' to a deadline at nine - " +
-  "I am not dinner, I am evidence.";
+// Star rating first, complaint second, verdict last: the shape of
+// a review that starts annoyed and ends as an accusation.
+const ENTRY =
+  "2/5: Third packet this week, eaten from the mug he swore he'd wash, whispering 'tomorrow I'll cook' to a deadline at nine - I am not dinner, I am evidence.";
 
-const MAX_CHARS = 199;
+// Gate for this Mini: a single line of 1 to 199 characters.
+const GATE = { minChars: 1, maxChars: 199 } as const;
 
-function validate(line: string): void {
-  if (line.trim().length === 0) {
-    throw new Error("review must not be only whitespace");
-  }
-  if (line.length > MAX_CHARS) {
-    throw new Error(`review is ${line.length} chars, gate allows ${MAX_CHARS}`);
-  }
-  if (/[\r\n]/.test(line)) {
-    throw new Error("review must be a single line");
-  }
-  if (!/^[1-5]\/5:/.test(line)) {
-    throw new Error("review should open with a 1-5 star rating");
+function assertReviewShape(text: string): void {
+  // A Yelp review without its rating up front is just a diary
+  // entry, so require the "N/5:" opener the prompt implies.
+  if (!/^[1-5]\/5: /.test(text)) {
+    throw new Error("review must open with a star rating like '2/5: '");
   }
 }
 
-function main(): void {
-  validate(REVIEW);
-  const outDir = process.env.OUTPUT_DIR ?? "/output";
-  // The grader mounts /output, so create it if needed and overwrite
-  // the file inside; never delete the directory itself.
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "entry.txt"), REVIEW + "\n", "utf8");
-  console.log(`wrote review (${REVIEW.length} chars)`);
+function checkEntry(text: string): void {
+  if (text.trim().length === 0) {
+    throw new Error("entry is blank");
+  }
+  if (text.length < GATE.minChars || text.length > GATE.maxChars) {
+    throw new Error(
+      `entry length ${text.length} outside ${GATE.minChars}-${GATE.maxChars}`,
+    );
+  }
+  if (/[\r\n]/.test(text)) {
+    throw new Error("entry must stay on one line");
+  }
+  // Reject stray padding too, so the written line is exactly the
+  // review and nothing else.
+  if (text !== text.trim()) {
+    throw new Error("entry must not start or end with whitespace");
+  }
+  assertReviewShape(text);
 }
 
-main();
+function emit(): void {
+  checkEntry(ENTRY);
+
+  // Local runs can redirect with OUTPUT_DIR; grading leaves it
+  // unset so the file lands in the mounted /output folder.
+  const targetDir = process.env.OUTPUT_DIR ?? "/output";
+
+  // Ensure the folder exists, then overwrite entry.txt inside it.
+  // Removing the folder is never an option: on the grader it is a
+  // mount point and deletion would error out.
+  mkdirSync(targetDir, { recursive: true });
+  writeFileSync(join(targetDir, "entry.txt"), `${ENTRY}\n`, "utf8");
+
+  console.log(`entry.txt written: ${ENTRY.length} chars`);
+}
+
+emit();
